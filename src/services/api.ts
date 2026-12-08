@@ -53,7 +53,6 @@ async function callGasApi<T>(
       redirect: 'follow',
       signal: controller.signal,
       headers: {
-        // Using text/plain avoids browser CORS OPTIONS preflight which Apps Script does not handle
         'Content-Type': 'text/plain;charset=utf-8'
       },
       body: JSON.stringify({
@@ -278,6 +277,8 @@ export const api = {
 
   // --- Admin ---
   getAdminOverview: (token: string) => callGasApi<AdminOverviewBundle>('admin.getOverview', {}, token),
+  setPlatformCurrency: (token: string, currencyCode: string) =>
+    callGasApi<{ platformCurrency: { code: string; symbol: string; name: string } }>('admin.setCurrency', { currencyCode }, token),
   reviewUser: (token: string, userId: string, status: 'ACTIVE' | 'SUSPENDED' | 'PENDING') =>
     callGasApi<{ user: UserAccount }>('admin.reviewUser', { userId, status }, token),
   reviewCompany: (token: string, companyId: string, decision: 'VERIFIED' | 'REJECTED', activatePilot = false) =>
