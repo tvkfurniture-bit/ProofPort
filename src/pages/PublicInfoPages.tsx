@@ -1,14 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Calculator, CheckCircle2, Mail, Search, Send, ShieldCheck } from 'lucide-react';
+import { Calculator, CheckCircle2, Globe, Mail, Search, Send, ShieldCheck } from 'lucide-react';
 import { PublicLayout } from '../components/Layout';
 import { Button, Card, FormInput, FormSelect, FormTextarea, StatusBadge } from '../components/UI';
 import { BeforeAfterComparisonVisual, VerificationWorkflowVisual } from '../components/Visuals';
 import {
   APP_META,
-  calculateHiringFeePreview,
+  calculateHiringFeeMultiCurrency,
+  convertFromUsd,
+  DEFAULT_CURRENCY,
+  formatCurrencyAmount,
   HIRING_FEE_CONSTANTS,
-  SERVICE_OFFERINGS
+  SERVICE_OFFERINGS,
+  SUPPORTED_CURRENCIES,
+  type SupportedCurrencyCode
 } from '../config/constants';
 import { useToast } from '../context/ToastContext';
 import { api } from '../services/api';
@@ -64,79 +69,143 @@ export const HowItWorksPage: React.FC = () => (
   </PublicLayout>
 );
 
-// --- 2. Pricing & Deterministic Fee Calculator ---
+// --- 2. Pricing & Deterministic Multi-Currency Calculator ---
 export const PricingPage: React.FC = () => {
+  const [selectedCurrency, setSelectedCurrency] = useState<SupportedCurrencyCode>(DEFAULT_CURRENCY);
   const [planCode, setPlanCode] = useState<'PILOT' | 'GROWTH' | 'ENTERPRISE'>('GROWTH');
   const [hiresCount, setHiresCount] = useState(2);
-  const [monthlyRate, setMonthlyRate] = useState(4000);
+  const [monthlyRateInCurr, setMonthlyRateInCurr] = useState(4000);
   const [assessmentsSponsored, setAssessmentsSponsored] = useState(3);
-  const [assessmentTierFee, setAssessmentTierFee] = useState(75);
+  const [assessmentTierFeeUsd, setAssessmentTierFeeUsd] = useState(75);
   const [taxPercent, setTaxPercent] = useState(0);
 
-  const calc = useMemo(() => {
-    const planPrice = planCode === 'PILOT' ? 0 : planCode === 'GROWTH' ? 199 : 499;
-    const perHireFee = calculateHiringFeePreview(monthlyRate);
-    const totalHireFees = Math.round((perHireFee * Math.max(0, hiresCount) + Number.EPSILON) * 100) / 100;
-    const totalAssessmentFees =
-      Math.round((Math.max(0, assessmentsSponsored) * assessmentTierFee + Number.EPSILON) * 100) / 100;
-    const subtotal = Math.round((planPrice + totalHireFees + totalAssessmentFees + Number.EPSILON) * 100) / 100;
-    const taxAmount = Math.round((subtotal * (Math.max(0, Math.min(50, taxPercent)) / 100) + Number.EPSILON) * 100) / 100;
-    const grandTotal = Math.round((subtotal + taxAmount + Number.EPSILON) * 100) / 100;
+  const currDef = SUPPORTED_CURRENCIES[selectedCurrency] || SUPPORTED_CURRENCIES.USD;
 
-    return { planPrice, perHireFee, totalHireFees, totalAssessmentFees, subtotal, taxAmount, grandTotal };
-  }, [planCode, hiresCount, monthlyRate, assessmentsSponsored, assessmentTierFee, taxPercent]);
+  const calc = useMemo(() => {
+    const planPriceUsd = planCode === 'PILOT' ? 0 : planCode === 'GROWTH' ? 199 : 499;
+    const planPriceInCurr = convertFromUsd(planPriceUsd, selectedCurrency);
+
+    const hireResult = calculateHiringFeeMultiCurrency(monthlyRateInCurr, selectedCurrency);
+    const totalHireFeesInCurr =
+      Math.round((hireResult.feeInCurrency * Math.max(0, hiresCount) + Number.EPSILON) * 100) / 100;
+
+    const perAssessmentInCurr = convertFromUsd(assessmentTierFeeUsd, selectedCurrency);
+    const totalAssessmentFeesInCurr =
+      Math.round((Math.max(0, assessmentsSponsored) * perAssessmentInCurr + Number.EPSILON) * 100) / 100;
+
+    const subtotalInCurr =
+      Math.round((planPriceInCurr + totalHireFeesInCurr + totalAssessmentFeesInCurr + Number.EPSILON) * 100) / 100;
+
+    const taxAmountInCurr =
+      Math.round((subtotalInCurr * (Math.max(0, Math.min(50, taxPercent)) / 100) + Number.EPSILON) * 100) / 100;
+
+    const grandTotalInCurr = Math.round((subtotalInCurr + taxAmountInCurr + Number.EPSILON) * 100) / 100;
+
+    return {
+      planPriceInCurr,
+      perHireFeeInCurr: hireResult.feeInCurrency,
+      totalHireFeesInCurr,
+      perAssessmentInCurr,
+      totalAssessmentFeesInCurr,
+      subtotalInCurr,
+      taxAmountInCurr,
+      grandTotalInCurr
+    };
+  }, [selectedCurrency, planCode, hiresCount, monthlyRateInCurr, assessmentsSponsored, assessmentTierFeeUsd, taxPercent]);
 
   return (
     <PublicLayout>
       <section className="border-b border-slate-200 bg-white py-14 dark:border-slate-800 dark:bg-slate-950">
         <div className="mx-auto max-w-5xl px-4 text-center sm:px-6 lg:px-8">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-cobalt-100 bg-cobalt-50 px-3.5 py-1 text-xs font-semibold text-cobalt-700 dark:border-sky-900 dark:bg-sky-950/60 dark:text-sky-300">
+            <Globe className="h-3.5 w-3.5" />
+            <span>Supported Major Currencies: USD, EUR, GBP, CAD, AUD, SGD, AED</span>
+          </div>
           <h1 className="font-display text-3xl font-extrabold text-slate-900 dark:text-white sm:text-4xl">
-            Transparent, Deterministic Pricing
+            Transparent Global Pricing &amp; Fees
           </h1>
           <p className="mx-auto mt-3 max-w-2xl text-base text-slate-600 dark:text-slate-300">
-            Zero hidden markups. Employer plans, practical assessment tiers, and capped placement fees follow exact,
-            auditable calculation rules.
+            Zero hidden FX fees. View and calculate employer plans, assessment tiers, and hiring success fees in your
+            preferred operating currency.
           </p>
         </div>
       </section>
 
       <section className="mx-auto max-w-7xl space-y-12 px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-6 lg:grid-cols-3">
-          {SERVICE_OFFERINGS.filter((o) => o.category === 'EMPLOYER_PLAN').map((plan) => (
-            <Card key={plan.slug} className="flex flex-col justify-between">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-cobalt-600 dark:text-sky-400">
-                  {plan.badge}
-                </span>
-                <h2 className="mt-2 font-display text-xl font-extrabold text-slate-900 dark:text-white">
-                  {plan.title}
-                </h2>
-                <p className="mt-3 font-display text-3xl font-extrabold text-slate-900 dark:text-white">
-                  {plan.priceLabel}{' '}
-                  <span className="text-xs font-normal text-slate-500">/ {plan.billingUnit}</span>
-                </p>
-                <ul className="mt-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
-                  {plan.scopeSpecs.map((s) => (
-                    <li key={s} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-verified-600" />
-                      <span>{s}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div className="mt-6">
-                <Link to={plan.ctaPath}>
-                  <Button className="w-full">{plan.ctaLabel}</Button>
-                </Link>
-              </div>
-            </Card>
-          ))}
+        {/* Currency Selector Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card dark:border-slate-800 dark:bg-slate-900">
+          <div>
+            <p className="font-display text-sm font-bold text-slate-900 dark:text-white">Active Operating Currency</p>
+            <p className="text-xs text-slate-500">Switch currency to re-denominate fee cards and the live calculator</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(Object.keys(SUPPORTED_CURRENCIES) as SupportedCurrencyCode[]).map((code) => {
+              const item = SUPPORTED_CURRENCIES[code];
+              const isSelected = selectedCurrency === code;
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => setSelectedCurrency(code)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    isSelected
+                      ? 'bg-cobalt-600 text-white shadow-sm dark:bg-sky-500 dark:text-slate-950'
+                      : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300'
+                  }`}
+                >
+                  {item.symbol} {item.code}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Interactive Deterministic Fee Calculator */}
+        {/* Pricing Cards with Converted Figures */}
+        <div className="grid gap-6 lg:grid-cols-3">
+          {SERVICE_OFFERINGS.filter((o) => o.category === 'EMPLOYER_PLAN').map((plan) => {
+            const rawUsdPrice = plan.slug === 'employer-pilot-partner' ? 0 : plan.slug === 'agency-pro-subscription' ? 199 : 499;
+            const convertedPrice = convertFromUsd(rawUsdPrice, selectedCurrency);
+            const priceDisplay =
+              rawUsdPrice === 0
+                ? 'Free / 0'
+                : `${currDef.symbol}${convertedPrice.toFixed(2)} ${currDef.code}`;
+
+            return (
+              <Card key={plan.slug} className="flex flex-col justify-between">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-cobalt-600 dark:text-sky-400">
+                    {plan.badge}
+                  </span>
+                  <h2 className="mt-2 font-display text-xl font-extrabold text-slate-900 dark:text-white">
+                    {plan.title}
+                  </h2>
+                  <p className="mt-3 font-display text-3xl font-extrabold text-slate-900 dark:text-white">
+                    {priceDisplay}{' '}
+                    <span className="text-xs font-normal text-slate-500">/ {plan.billingUnit}</span>
+                  </p>
+                  <ul className="mt-5 space-y-2 text-sm text-slate-600 dark:text-slate-300">
+                    {plan.scopeSpecs.map((s) => (
+                      <li key={s} className="flex items-start gap-2">
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-verified-600" />
+                        <span>{s}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="mt-6">
+                  <Link to={plan.ctaPath}>
+                    <Button className="w-full">{plan.ctaLabel}</Button>
+                  </Link>
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* Interactive Multi-Currency Fee Calculator */}
         <Card
-          title="Deterministic Fee &amp; Hiring Cost Calculator"
-          subtitle="Matches ProofPort BillingService.gs and EmployerService.gs formulas 1:1"
+          title={`Deterministic Fee & Cost Calculator (${currDef.name})`}
+          subtitle={`Calculations are deterministic and match ProofPort BillingService.gs rules in ${currDef.code}`}
           action={<Calculator className="h-5 w-5 text-cobalt-600 dark:text-sky-400" />}
         >
           <div className="grid gap-8 lg:grid-cols-12">
@@ -146,9 +215,13 @@ export const PricingPage: React.FC = () => {
                 value={planCode}
                 onChange={(e) => setPlanCode(e.target.value as typeof planCode)}
               >
-                <option value="PILOT">Pilot Partner ($0 / 90 days)</option>
-                <option value="GROWTH">Agency Pro ($199 / 30 days)</option>
-                <option value="ENTERPRISE">Contractor Enterprise ($499 / 30 days)</option>
+                <option value="PILOT">Pilot Partner (Free / 90 days)</option>
+                <option value="GROWTH">
+                  Agency Pro ({formatCurrencyAmount(199, selectedCurrency)} / 30 days)
+                </option>
+                <option value="ENTERPRISE">
+                  Contractor Enterprise ({formatCurrencyAmount(499, selectedCurrency)} / 30 days)
+                </option>
               </FormSelect>
               <FormInput
                 label="Confirmed Hires"
@@ -158,12 +231,12 @@ export const PricingPage: React.FC = () => {
                 onChange={(e) => setHiresCount(Number(e.target.value))}
               />
               <FormInput
-                label="Agreed Monthly Worker Rate (USD)"
+                label={`Agreed Monthly Rate (${currDef.code})`}
                 type="number"
                 min={0}
-                value={monthlyRate}
-                helper={`8% capped $${HIRING_FEE_CONSTANTS.minFee}–$${HIRING_FEE_CONSTANTS.maxFee} ($${HIRING_FEE_CONSTANTS.flatFallback} if 0)`}
-                onChange={(e) => setMonthlyRate(Number(e.target.value))}
+                value={monthlyRateInCurr}
+                helper={`8% fee clamped to USD $${HIRING_FEE_CONSTANTS.minFeeUsd}–$${HIRING_FEE_CONSTANTS.maxFeeUsd} equivalent`}
+                onChange={(e) => setMonthlyRateInCurr(Number(e.target.value))}
               />
               <FormInput
                 label="Sponsored Assessments"
@@ -174,12 +247,12 @@ export const PricingPage: React.FC = () => {
               />
               <FormSelect
                 label="Assessment Tier"
-                value={assessmentTierFee}
-                onChange={(e) => setAssessmentTierFee(Number(e.target.value))}
+                value={assessmentTierFeeUsd}
+                onChange={(e) => setAssessmentTierFeeUsd(Number(e.target.value))}
               >
-                <option value={35}>Level 1 Foundation ($35)</option>
-                <option value={75}>Level 2 Practical Trade ($75)</option>
-                <option value={120}>Level 3 Master / NDT ($120)</option>
+                <option value={35}>Level 1 Foundation ({formatCurrencyAmount(35, selectedCurrency)})</option>
+                <option value={75}>Level 2 Practical Trade ({formatCurrencyAmount(75, selectedCurrency)})</option>
+                <option value={120}>Level 3 Master / NDT ({formatCurrencyAmount(120, selectedCurrency)})</option>
               </FormSelect>
               <FormInput
                 label="Applicable Tax Rate (%)"
@@ -192,37 +265,54 @@ export const PricingPage: React.FC = () => {
             </div>
 
             <div className="rounded-2xl bg-slate-50 p-5 dark:bg-slate-900 lg:col-span-5">
-              <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-500">
-                Deterministic Breakdown ({APP_META.name} USD)
-              </h3>
+              <div className="flex items-center justify-between">
+                <h3 className="font-display text-sm font-bold uppercase tracking-wider text-slate-500">
+                  Deterministic Total ({currDef.code})
+                </h3>
+                <span className="font-mono text-xs font-semibold text-cobalt-600 dark:text-sky-400">
+                  Rate: 1 USD = {currDef.rateToUsd} {currDef.code}
+                </span>
+              </div>
               <dl className="mt-4 space-y-2.5 text-sm">
                 <div className="flex justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">Subscription Plan</dt>
-                  <dd className="font-mono font-semibold">${calc.planPrice.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">
+                    {currDef.symbol}{calc.planPriceInCurr.toFixed(2)}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">
-                    Placement Fee ({hiresCount} × ${calc.perHireFee.toFixed(2)})
+                    Placement Fee ({hiresCount} × {currDef.symbol}{calc.perHireFeeInCurr.toFixed(2)})
                   </dt>
-                  <dd className="font-mono font-semibold">${calc.totalHireFees.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">
+                    {currDef.symbol}{calc.totalHireFeesInCurr.toFixed(2)}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">
-                    Assessments ({assessmentsSponsored} × ${assessmentTierFee})
+                    Assessments ({assessmentsSponsored} × {currDef.symbol}{calc.perAssessmentInCurr.toFixed(2)})
                   </dt>
-                  <dd className="font-mono font-semibold">${calc.totalAssessmentFees.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">
+                    {currDef.symbol}{calc.totalAssessmentFeesInCurr.toFixed(2)}
+                  </dd>
                 </div>
                 <div className="flex justify-between border-t border-slate-200 pt-2 dark:border-slate-800">
                   <dt className="text-slate-600 dark:text-slate-300">Subtotal</dt>
-                  <dd className="font-mono font-semibold">${calc.subtotal.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">
+                    {currDef.symbol}{calc.subtotalInCurr.toFixed(2)}
+                  </dd>
                 </div>
                 <div className="flex justify-between">
                   <dt className="text-slate-600 dark:text-slate-300">Tax ({taxPercent}%)</dt>
-                  <dd className="font-mono font-semibold">${calc.taxAmount.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">
+                    {currDef.symbol}{calc.taxAmountInCurr.toFixed(2)}
+                  </dd>
                 </div>
                 <div className="flex justify-between border-t-2 border-cobalt-600 pt-3 text-base font-extrabold text-cobalt-700 dark:border-sky-400 dark:text-sky-300">
-                  <dt>Estimated Total</dt>
-                  <dd className="font-mono">${calc.grandTotal.toFixed(2)}</dd>
+                  <dt>Total Due ({currDef.code})</dt>
+                  <dd className="font-mono">
+                    {currDef.symbol}{calc.grandTotalInCurr.toFixed(2)} {currDef.code}
+                  </dd>
                 </div>
               </dl>
             </div>
@@ -255,10 +345,10 @@ export const AboutPage: React.FC = () => (
             and safety compliance matter immediately—before expanding across Maintenance and QA Testing.
           </p>
         </Card>
-        <Card title="Human Governance &amp; Privacy" subtitle="Zero fake badges or contact scraping">
+        <Card title="Human Governance &amp; Multi-Currency" subtitle="Zero fake badges or hidden FX fees">
           <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-            Every skill badge requires structured evidence and human assessment. Master Level-3 credentials and confirmed
-            hires undergo mandatory Administrator review, and candidate contacts stay protected behind active consent.
+            Every skill badge requires structured evidence and human assessment. Invoices and hiring fees are calculated
+            deterministically in major global currencies (USD, EUR, GBP, CAD, AUD, SGD, AED) with zero currency markup.
           </p>
         </Card>
       </div>
@@ -268,6 +358,11 @@ export const AboutPage: React.FC = () => (
 
 // --- 4. FAQ Page ---
 const ALL_FAQS = [
+  {
+    cat: 'Currencies & Billing',
+    q: 'Which currencies does ProofPort support?',
+    a: 'ProofPort supports 7 major global currencies: USD ($), EUR (€), GBP (£), CAD (C$), AUD (A$), SGD (S$), and AED. Calculations are deterministic with zero currency conversion fees.'
+  },
   {
     cat: 'Candidates',
     q: 'How much does creating a Work Passport cost?',
@@ -285,13 +380,8 @@ const ALL_FAQS = [
   },
   {
     cat: 'Employers',
-    q: 'How do hiring success fees work?',
-    a: 'When an employer confirms a hire and an Administrator approves the placement, a deterministic fee (8% of first-month rate capped between $250 and $1,200, or $450 flat if rate is unspecified) is invoiced as a Drive PDF.'
-  },
-  {
-    cat: 'Security',
-    q: 'How are invoices paid and confirmed?',
-    a: 'ProofPort issues deterministic PDF invoices with zero hidden payment processor markups. Customers settle via EFT/bank transfer and submit their payment reference in-app for Administrator confirmation.'
+    q: 'How do hiring success fees work across different currencies?',
+    a: 'When an employer confirms a hire, the agreed monthly rate in their local currency converts deterministically to baseline USD to clamp the 8% fee ($250 to $1,200 USD equivalent), and issues the invoice in their chosen operating currency.'
   }
 ];
 
@@ -521,8 +611,8 @@ export const TermsPage: React.FC = () => (
         p: 'Candidates and assessors warrant that uploaded work proof and rubric evaluations are genuine. Falsified credentials result in immediate account suspension and audit logging.'
       },
       {
-        h: '2. Deterministic Fees & Human Payment Approval',
-        p: 'Assessment, subscription, and hiring success fees are calculated deterministically and issued as Drive PDF invoices. Payments are settled externally and confirmed by an Administrator.'
+        h: '2. Deterministic Multi-Currency Fees',
+        p: 'Assessment, subscription, and hiring success fees are calculated deterministically in supported currencies (USD, EUR, GBP, CAD, AUD, SGD, AED) and issued as Drive PDF invoices. Payments are settled externally and confirmed by an Administrator.'
       }
     ]}
   />
