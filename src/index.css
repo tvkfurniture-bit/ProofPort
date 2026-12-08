@@ -3,75 +3,194 @@
 @tailwind utilities;
 
 :root {
-  --pp-bg-canvas: #f8fafc;
-  --pp-bg-card: #ffffff;
-  --pp-bg-muted: #f1f5f9;
-  --pp-border: #e2e8f0;
-  --pp-ink: #0f172a;
+  /* Core Brand Tokens */
+  --pp-primary: #0F4C81;
+  --pp-primary-hover: #0B3A63;
+  --pp-primary-glow: rgba(15, 76, 129, 0.22);
+  --pp-verified: #0D9488;
+  --pp-verified-glow: rgba(13, 148, 136, 0.25);
+
+  /* Light Theme Surfaces & Inks */
+  --pp-canvas: #F8FAFC;
+  --pp-card: #FFFFFF;
+  --pp-card-muted: #F1F5F9;
+  --pp-card-border: rgba(226, 232, 240, 0.85);
+  --pp-card-highlight: rgba(255, 255, 255, 0.95);
+  --pp-ink: #0F172A;
   --pp-ink-muted: #475569;
-  --pp-primary: #0f4c81;
-  --pp-primary-hover: #0b3a63;
-  --pp-verified: #0d9488;
+  --pp-ink-subtle: #94A3B8;
+
+  /* Ambient Studio Lighting (Light) */
+  --pp-bg-mesh: radial-gradient(at 10% 0%, rgba(15, 76, 129, 0.05) 0px, transparent 50%),
+                radial-gradient(at 90% 15%, rgba(13, 148, 136, 0.04) 0px, transparent 45%),
+                radial-gradient(at 50% 100%, rgba(226, 232, 240, 0.4) 0px, transparent 60%),
+                #F8FAFC;
+
+  /* Optical Shadows (Multi-layered elevation) */
+  --pp-shadow-subtle: 0 1px 2px 0 rgba(15, 23, 42, 0.04);
+  --pp-shadow-card: 0 1px 3px 0 rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+  --pp-shadow-elevated: 0 12px 30px -6px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
 }
 
 .dark {
-  --pp-bg-canvas: #0b1120;
-  --pp-bg-card: #111827;
-  --pp-bg-muted: #1e293b;
-  --pp-border: #334155;
-  --pp-ink: #f8fafc;
-  --pp-ink-muted: #94a3b8;
-  --pp-primary: #38bdf8;
-  --pp-primary-hover: #0ea5e9;
-  --pp-verified: #2dd4bf;
+  /* Core Brand Tokens (Dark Mode) */
+  --pp-primary: #38BDF8;
+  --pp-primary-hover: #0EA5E9;
+  --pp-primary-glow: rgba(56, 189, 248, 0.25);
+  --pp-verified: #2DD4BF;
+  --pp-verified-glow: rgba(45, 212, 191, 0.25);
+
+  /* Dark Theme Surfaces & Inks */
+  --pp-canvas: #0B1120;
+  --pp-card: #111827;
+  --pp-card-muted: #1E293B;
+  --pp-card-border: rgba(51, 65, 85, 0.7);
+  --pp-card-highlight: rgba(255, 255, 255, 0.04);
+  --pp-ink: #F8FAFC;
+  --pp-ink-muted: #94A3B8;
+  --pp-ink-subtle: #64748B;
+
+  /* Ambient Studio Lighting (Dark) */
+  --pp-bg-mesh: radial-gradient(at 15% 0%, rgba(56, 189, 248, 0.08) 0px, transparent 55%),
+                radial-gradient(at 85% 10%, rgba(45, 212, 191, 0.06) 0px, transparent 50%),
+                radial-gradient(at 50% 90%, rgba(15, 23, 42, 0.8) 0px, transparent 70%),
+                #0B1120;
+
+  /* Optical Shadows (Dark Mode) */
+  --pp-shadow-subtle: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+  --pp-shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.3), 0 3px 8px -1px rgba(0, 0, 0, 0.4);
+  --pp-shadow-elevated: 0 20px 35px -8px rgba(0, 0, 0, 0.6), 0 8px 16px -3px rgba(0, 0, 0, 0.5);
 }
 
 @layer base {
+  *,
+  *::before,
+  *::after {
+    border-color: var(--pp-card-border);
+  }
+
   html {
     scroll-behavior: smooth;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
   body {
-    background-color: var(--pp-bg-canvas);
+    background: var(--pp-bg-mesh);
+    background-attachment: fixed;
     color: var(--pp-ink);
+    min-height: 100vh;
     overflow-x: hidden;
   }
 
+  /* Commercial Headline Polish */
   h1, h2, h3, h4, .font-display {
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
   }
 
+  /* Precision Tabular Numbers for Rubric Scores, Dates & Currency */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 
+  /* Accessible Focus Glow (replaces harsh browser default) */
   :focus-visible {
-    outline: 2px solid var(--pp-primary);
-    outline-offset: 2px;
+    outline: none;
+    box-shadow: 0 0 0 2px var(--pp-canvas), 0 0 0 4px var(--pp-primary);
+    transition: box-shadow 0.15s ease-in-out;
+  }
+
+  /* Modern Scrollbar Styling */
+  ::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--pp-ink-subtle);
+    border-radius: 9999px;
+    opacity: 0.4;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--pp-ink-muted);
   }
 }
 
 @layer utilities {
+  /* Layered Optical SaaS Surface Card */
   .surface-card {
-    background-color: var(--pp-bg-card);
-    border: 1px solid var(--pp-border);
+    background-color: var(--pp-card);
+    border: 1px solid var(--pp-card-border);
+    box-shadow: var(--pp-shadow-card), inset 0 1px 0 0 var(--pp-card-highlight);
+    transition: box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
   }
 
-  .surface-muted {
-    background-color: var(--pp-bg-muted);
+  .surface-card:hover {
+    box-shadow: var(--pp-shadow-elevated), inset 0 1px 0 0 var(--pp-card-highlight);
   }
 
+  /* Frosted Glassmorphism for Navigation Headers & Floating Toolbars */
+  .glass-panel {
+    background-color: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--pp-card-border);
+  }
+
+  .dark .glass-panel {
+    background-color: rgba(17, 24, 39, 0.85);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--pp-card-border);
+  }
+
+  /* Tactile Button Glow & Micro-Depth */
+  .btn-glow {
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08), 0 0 18px var(--pp-primary-glow);
+  }
+
+  .btn-glow:hover {
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12), 0 0 24px var(--pp-primary-glow);
+    transform: translateY(-1px);
+  }
+
+  .btn-glow:active {
+    transform: translateY(0);
+  }
+
+  /* Verified Trust Pulse for Active Badges */
+  .verified-pulse {
+    box-shadow: 0 0 0 0 var(--pp-verified-glow);
+    animation: ppVerifiedPulse 2.5s infinite;
+  }
+
+  /* Subtle Smooth Fade-Up Entrance */
   .animate-fade-up {
     animation: ppFadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .shadow-card {
+    box-shadow: var(--pp-shadow-card);
+  }
+
+  .shadow-elevated {
+    box-shadow: var(--pp-shadow-elevated);
   }
 }
 
 @keyframes ppFadeUp {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -79,7 +198,19 @@
   }
 }
 
-/* Respect accessibility reduced-motion preference */
+@keyframes ppVerifiedPulse {
+  0% {
+    box-shadow: 0 0 0 0 var(--pp-verified-glow);
+  }
+  70% {
+    box-shadow: 0 0 0 8px rgba(13, 148, 136, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(13, 148, 136, 0);
+  }
+}
+
+/* Reduced Motion Accessibility Guard */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -93,7 +224,7 @@
   }
 }
 
-/* Portable Work Passport clean print output */
+/* Portable Work Passport Crisp Print Styling */
 @media print {
   header,
   footer,
