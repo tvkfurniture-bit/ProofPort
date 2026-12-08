@@ -22,65 +22,6 @@ export const SOCIAL_LINKS = {
   whatsappCommunity: 'https://whatsapp.com'
 } as const;
 
-/**
- * Major Global Currencies Registry matching backend/Config.gs.
- * Deterministic conversion rates relative to USD (1.000).
- */
-export type SupportedCurrencyCode = 'USD' | 'EUR' | 'GBP' | 'CAD' | 'AUD' | 'SGD' | 'AED';
-
-export interface CurrencyDef {
-  code: SupportedCurrencyCode;
-  symbol: string;
-  name: string;
-  rateToUsd: number;
-}
-
-export const SUPPORTED_CURRENCIES: Record<SupportedCurrencyCode, CurrencyDef> = {
-  USD: { code: 'USD', symbol: '$', name: 'US Dollar', rateToUsd: 1.0 },
-  EUR: { code: 'EUR', symbol: '€', name: 'Euro', rateToUsd: 0.92 },
-  GBP: { code: 'GBP', symbol: '£', name: 'British Pound', rateToUsd: 0.79 },
-  CAD: { code: 'CAD', symbol: 'C$', name: 'Canadian Dollar', rateToUsd: 1.36 },
-  AUD: { code: 'AUD', symbol: 'A$', name: 'Australian Dollar', rateToUsd: 1.52 },
-  SGD: { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', rateToUsd: 1.34 },
-  AED: { code: 'AED', symbol: 'AED', name: 'UAE Dirham', rateToUsd: 3.67 }
-};
-
-export const DEFAULT_CURRENCY: SupportedCurrencyCode = 'USD';
-
-/**
- * Convert an amount from USD into the target currency deterministically.
- */
-export function convertFromUsd(amountUsd: number, targetCurrency: SupportedCurrencyCode): number {
-  const def = SUPPORTED_CURRENCIES[targetCurrency] || SUPPORTED_CURRENCIES.USD;
-  const converted = Number(amountUsd || 0) * def.rateToUsd;
-  return Math.round((converted + Number.EPSILON) * 100) / 100;
-}
-
-/**
- * Convert an amount in any supported currency back to USD deterministically.
- */
-export function convertToUsd(amount: number, sourceCurrency: SupportedCurrencyCode): number {
-  const def = SUPPORTED_CURRENCIES[sourceCurrency] || SUPPORTED_CURRENCIES.USD;
-  if (def.rateToUsd <= 0) return amount;
-  const converted = Number(amount || 0) / def.rateToUsd;
-  return Math.round((converted + Number.EPSILON) * 100) / 100;
-}
-
-/**
- * Format an amount with its currency symbol and 2 decimals.
- */
-export function formatCurrencyAmount(
-  amountUsd: number,
-  currency: SupportedCurrencyCode = 'USD'
-): string {
-  const def = SUPPORTED_CURRENCIES[currency] || SUPPORTED_CURRENCIES.USD;
-  const val = convertFromUsd(amountUsd, currency);
-  return `${def.symbol}${val.toLocaleString(undefined, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2
-  })} ${def.code}`;
-}
-
 export const TRADE_META: Record<
   TradeFamily,
   { label: string; short: string; pilotFocus: boolean; summary: string }
@@ -118,38 +59,10 @@ export const HIRING_FEE_CONSTANTS = {
   flatFallbackUsd: 450
 } as const;
 
-/**
- * Deterministic multi-currency hiring fee calculation matching backend/Config.gs & EmployerService.gs
- */
-export function calculateHiringFeeMultiCurrency(
-  monthlyRateInSelectedCurrency: number,
-  currency: SupportedCurrencyCode = 'USD'
-): { feeInCurrency: number; feeInUsd: number } {
-  if (!isFinite(monthlyRateInSelectedCurrency) || monthlyRateInSelectedCurrency <= 0) {
-    const fallbackInCurrency = convertFromUsd(HIRING_FEE_CONSTANTS.flatFallbackUsd, currency);
-    return {
-      feeInCurrency: fallbackInCurrency,
-      feeInUsd: HIRING_FEE_CONSTANTS.flatFallbackUsd
-    };
-  }
-
-  // Convert entered rate to baseline USD for clamping
-  const monthlyRateUsd = convertToUsd(monthlyRateInSelectedCurrency, currency);
-  const rawFeeUsd = monthlyRateUsd * HIRING_FEE_CONSTANTS.percent;
-  const clampedUsd = Math.max(
-    HIRING_FEE_CONSTANTS.minFeeUsd,
-    Math.min(HIRING_FEE_CONSTANTS.maxFeeUsd, rawFeeUsd)
-  );
-  const feeInCurrency = convertFromUsd(clampedUsd, currency);
-
-  return {
-    feeInCurrency,
-    feeInUsd: Math.round((clampedUsd + Number.EPSILON) * 100) / 100
-  };
-}
-
 export function calculateHiringFeePreview(monthlyRate: number): number {
-  return calculateHiringFeeMultiCurrency(monthlyRate, 'USD').feeInCurrency;
+  if (!isFinite(monthlyRate) || monthlyRate <= 0) return HIRING_FEE_CONSTANTS.flatFallbackUsd;
+  const raw = Math.round((monthlyRate * HIRING_FEE_CONSTANTS.percent + Number.EPSILON) * 100) / 100;
+  return Math.max(HIRING_FEE_CONSTANTS.minFeeUsd, Math.min(HIRING_FEE_CONSTANTS.maxFeeUsd, raw));
 }
 
 export const SERVICE_OFFERINGS: ServiceOffering[] = [
@@ -160,14 +73,14 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     subtitle: 'Evidence-backed 6G & TIG Work Passport with QR authenticity seal',
     tradeFamily: 'WELDER',
     badge: 'Pilot Launch Trade',
-    priceLabel: '$35 – $120 USD (or EUR, GBP, CAD, AUD, SGD, AED)',
+    priceLabel: '35 – 120',
     billingUnit: 'per skill tier (L1–L3)',
     description:
       'Validate hands-on SMAW and GTAW pipe/plate welding competence through practical test coupons, safety compliance scoring, and accredited assessor sign-off.',
     scopeSpecs: [
-      'Level 1 ($35 USD equivalent): Root tacking, electrode handling, PPE & setup verification',
-      'Level 2 ($75 USD equivalent): 3G/5G/6G visual + bend coupon evaluation (12-month validity)',
-      'Level 3 ($120 USD equivalent): X-ray / UT zero-defect dossier with mandatory Admin audit',
+      'Level 1 (35): Root tacking, electrode handling, PPE & setup verification',
+      'Level 2 (75): 3G/5G/6G visual + bend coupon evaluation (12-month validity)',
+      'Level 3 (120): X-ray / UT zero-defect dossier with mandatory Admin audit',
       'Weighted Rubric: 50% Practical + 30% Safety (min 70%) + 20% Documentation'
     ],
     eligibility: [
@@ -186,8 +99,8 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
         a: 'Standard SMAW/GTAW verified skill badges remain active for 12 months before automated renewal reminders trigger.'
       },
       {
-        q: 'Can employers pay in EUR, GBP, or AED?',
-        a: 'Yes. ProofPort invoices deterministically in any of our 7 supported major global currencies without foreign exchange markups.'
+        q: 'What if my safety score is below 70%?',
+        a: 'Safety is a mandatory gate across all industrial trades. Any safety score below 70% fails the assessment regardless of composite score.'
       }
     ],
     ctaLabel: 'Build Welder Passport',
@@ -201,14 +114,14 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     subtitle: 'Visual inspection, ITP sign-off & UT/PT practical verification',
     tradeFamily: 'QC_INSPECTOR',
     badge: 'Pilot Launch Trade',
-    priceLabel: '$40 – $145 USD equivalent',
+    priceLabel: '40 – 145',
     billingUnit: 'per skill tier (L1–L3)',
     description:
       'Demonstrate calibrated inspection capability across visual weld gauging, NCR reporting, liquid penetrant (PT), and ultrasonic testing (UT) with verifiable evidence.',
     scopeSpecs: [
-      'Level 1 ($40 USD): Fillet/bridge-cam gauge readings & defect identification',
-      'Level 2 ($85 USD): Complete weld map inspection log & NCR drafting (24-mo validity)',
-      'Level 3 ($145 USD): Full ITP audit, WPS/PQR review & complex flaw sizing',
+      'Level 1 (40): Fillet/bridge-cam gauge readings & defect identification',
+      'Level 2 (85): Complete weld map inspection log & NCR drafting (24-mo validity)',
+      'Level 3 (145): Full ITP audit, WPS/PQR review & complex flaw sizing',
       'Includes automated expiry tracking for NDT credentials'
     ],
     eligibility: [
@@ -236,14 +149,14 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     subtitle: 'Motor controls, VFD diagnostics & Lockout-Tagout verification',
     tradeFamily: 'MAINT_TECH',
     badge: 'Extensible Trade',
-    priceLabel: '$35 – $115 USD equivalent',
+    priceLabel: '35 – 115',
     billingUnit: 'per skill tier (L1–L3)',
     description:
       'Validate zero-energy Lockout-Tagout execution, 3-phase motor troubleshooting, and preventive maintenance SOP discipline.',
     scopeSpecs: [
-      'Level 1 ($35 USD): LOTO isolation steps & insulation resistance testing',
-      'Level 2 ($75 USD): Schematic fault isolation & contactor/VFD diagnostics',
-      'Level 3 ($115 USD): PLC/VFD commissioning & preventive SOP authoring (18-mo validity)'
+      'Level 1 (35): LOTO isolation steps & insulation resistance testing',
+      'Level 2 (75): Schematic fault isolation & contactor/VFD diagnostics',
+      'Level 3 (115): PLC/VFD commissioning & preventive SOP authoring (18-mo validity)'
     ],
     eligibility: [
       'Electrical, mechanical, and plant reliability technicians',
@@ -270,14 +183,14 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     subtitle: 'Deterministic E2E suites, API assertions & defect triage proof',
     tradeFamily: 'QA_TESTER',
     badge: 'Digital Trade',
-    priceLabel: '$30 – $110 USD equivalent',
+    priceLabel: '30 – 110',
     billingUnit: 'per skill tier (L1–L3)',
     description:
       'Prove hands-on QA engineering skill using real test execution reports, reproducible defect logs, and automated API regression artifacts.',
     scopeSpecs: [
-      'Level 1 ($30 USD): Reproducible defect triage & acceptance checklist evidence',
-      'Level 2 ($65 USD): Automated REST API & E2E regression suite verification',
-      'Level 3 ($110 USD): Security boundary testing & release readiness audit'
+      'Level 1 (30): Reproducible defect triage & acceptance checklist evidence',
+      'Level 2 (65): Automated REST API & E2E regression suite verification',
+      'Level 3 (110): Security boundary testing & release readiness audit'
     ],
     eligibility: [
       'Manual QA analysts, SDETs, and release quality engineers',
@@ -303,7 +216,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     title: 'Employer Pilot Partner Plan',
     subtitle: '90-day validation access for the first 5 technical employers',
     badge: 'Pilot Cohort (5 Slots)',
-    priceLabel: 'Free / $0',
+    priceLabel: '0',
     billingUnit: '90-day pilot validation',
     description:
       'Designed for staffing agencies and industrial contractors joining our initial 100-candidate / 5-employer validation cohort to test capability-based hiring.',
@@ -337,7 +250,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     title: 'Agency Pro Subscription',
     subtitle: 'High-velocity capability search & weekly talent match digests',
     badge: 'Most Popular',
-    priceLabel: '$199 USD (or €183 / £157)',
+    priceLabel: '199',
     billingUnit: 'per 30 days',
     description:
       'Built for technical staffing agencies placing welders, inspectors, and technicians who need rapid, pre-vetted shortlists and zero expired certs.',
@@ -357,7 +270,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     faqs: [
       {
         q: 'How are invoices settled?',
-        a: 'Invoices are generated deterministically as PDFs in your Billing center. Settle in your selected currency via local bank transfer.'
+        a: 'Invoices are generated deterministically as PDFs in your Billing center. Settle via local bank transfer.'
       }
     ],
     ctaLabel: 'Choose Agency Pro',
@@ -370,7 +283,7 @@ export const SERVICE_OFFERINGS: ServiceOffering[] = [
     title: 'Contractor Enterprise Plan',
     subtitle: 'Unlimited-scale mobilization compliance for industrial contractors',
     badge: 'Mobilization Ready',
-    priceLabel: '$499 USD (or €459 / £394)',
+    priceLabel: '499',
     billingUnit: 'per 30 days',
     description:
       'Full workforce mobilization support for EPC contractors managing multi-site compliance, Level-3 NDT dossiers, and high-volume trade hiring.',
