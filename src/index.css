@@ -1,0 +1,112 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --pp-bg-canvas: #f8fafc;
+  --pp-bg-card: #ffffff;
+  --pp-bg-muted: #f1f5f9;
+  --pp-border: #e2e8f0;
+  --pp-ink: #0f172a;
+  --pp-ink-muted: #475569;
+  --pp-primary: #0f4c81;
+  --pp-primary-hover: #0b3a63;
+  --pp-verified: #0d9488;
+}
+
+.dark {
+  --pp-bg-canvas: #0b1120;
+  --pp-bg-card: #111827;
+  --pp-bg-muted: #1e293b;
+  --pp-border: #334155;
+  --pp-ink: #f8fafc;
+  --pp-ink-muted: #94a3b8;
+  --pp-primary: #38bdf8;
+  --pp-primary-hover: #0ea5e9;
+  --pp-verified: #2dd4bf;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: var(--pp-bg-canvas);
+    color: var(--pp-ink);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--pp-primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .surface-card {
+    background-color: var(--pp-bg-card);
+    border: 1px solid var(--pp-border);
+  }
+
+  .surface-muted {
+    background-color: var(--pp-bg-muted);
+  }
+
+  .animate-fade-up {
+    animation: ppFadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+}
+
+@keyframes ppFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Portable Work Passport clean print output */
+@media print {
+  header,
+  footer,
+  aside,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .print-card {
+    border: 1px solid #cbd5e1 !important;
+    box-shadow: none !important;
+  }
+}
