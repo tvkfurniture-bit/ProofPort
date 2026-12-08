@@ -83,7 +83,7 @@ export const EmployerDashboard: React.FC = () => {
     feedback: EmployerFeedbackRecord[];
   } | null>(null);
 
-  // Evidence preview
+  // Evidence preview modal
   const [previewDoc, setPreviewDoc] = useState<{ title: string; mimeType: string; base64Data: string } | null>(null);
 
   // Interview / Engagement modal
@@ -382,7 +382,7 @@ export const EmployerDashboard: React.FC = () => {
       title={`${company.companyName} — Employer Hub`}
       subtitle={`${company.companyType.replace(/_/g, ' ')} • Plan: ${company.subscriptionTier} (${company.subscriptionStatus})`}
     >
-      {/* Subscription / Verification Notice */}
+      {/* Verification / Subscription Banner */}
       {(company.verificationStatus !== 'VERIFIED' || company.subscriptionStatus !== 'ACTIVE') && (
         <div className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
           <strong>Action Notice:</strong> Company verification is{' '}
@@ -520,20 +520,27 @@ export const EmployerDashboard: React.FC = () => {
                 <option value="2_WEEKS">2 Weeks</option>
               </FormSelect>
               <FormInput
-                label="Location / Keyword"
-                value={location || query}
-                onChange={(e) => {
-                  setLocation('');
-                  setQuery(e.target.value);
-                }}
-                placeholder="City or code"
+                label="Location Filter"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                placeholder="City or region"
               />
             </div>
 
-            <div className="mt-4 flex justify-end">
-              <Button loading={searching} onClick={() => runSearch()} icon={<Search className="h-4 w-4" />}>
-                Run Capability Search
-              </Button>
+            <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="w-full sm:max-w-xs">
+                <FormInput
+                  label="Keyword / Passport Code"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="e.g. PP-XXXX or ASME"
+                />
+              </div>
+              <div className="flex justify-end pt-5 sm:pt-0">
+                <Button loading={searching} onClick={() => runSearch()} icon={<Search className="h-4 w-4" />}>
+                  Run Capability Search
+                </Button>
+              </div>
             </div>
           </Card>
 
@@ -852,14 +859,24 @@ export const EmployerDashboard: React.FC = () => {
         )}
       </Modal>
 
-      {/* Evidence Preview Modal */}
+      {/* Evidence Preview Modal with Direct Download Fallback */}
       <Modal open={Boolean(previewDoc)} onClose={() => setPreviewDoc(null)} title={previewDoc?.title || 'Document'} maxWidth="max-w-3xl">
-        {previewDoc &&
-          (previewDoc.mimeType === 'application/pdf' ? (
-            <iframe title={previewDoc.title} src={previewDoc.base64Data} className="h-[65vh] w-full rounded-xl border" />
-          ) : (
-            <img src={previewDoc.base64Data} alt={previewDoc.title} className="mx-auto max-h-[65vh] rounded-xl object-contain" />
-          ))}
+        {previewDoc && (
+          <div className="space-y-4">
+            <div className="flex justify-end">
+              <a href={previewDoc.base64Data} download={previewDoc.title || 'evidence_document'}>
+                <Button size="sm" variant="secondary" icon={<Download className="h-3.5 w-3.5" />}>
+                  Download Document
+                </Button>
+              </a>
+            </div>
+            {previewDoc.mimeType === 'application/pdf' ? (
+              <iframe title={previewDoc.title} src={previewDoc.base64Data} className="h-[60vh] w-full rounded-xl border" />
+            ) : (
+              <img src={previewDoc.base64Data} alt={previewDoc.title} className="mx-auto max-h-[60vh] rounded-xl object-contain" />
+            )}
+          </div>
+        )}
       </Modal>
 
       {/* Interview Request Modal */}
