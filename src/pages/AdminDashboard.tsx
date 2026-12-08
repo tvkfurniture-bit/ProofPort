@@ -4,6 +4,7 @@ import {
   Award,
   Building2,
   CheckCircle2,
+  Coins,
   DatabaseBackup,
   DollarSign,
   Download,
@@ -50,6 +51,10 @@ export const AdminDashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
 
+  // Platform Currency Control
+  const [selectedCurrencyCode, setSelectedCurrencyCode] = useState('USD');
+  const [updatingCurrency, setUpdatingCurrency] = useState(false);
+
   // AI Pilot Digest
   const [digest, setDigest] = useState<{ headline: string; recommendations: string[]; usedAi: boolean } | null>(null);
   const [digestLoading, setDigestLoading] = useState(false);
@@ -95,6 +100,9 @@ export const AdminDashboard: React.FC = () => {
     try {
       const res = await api.getAdminOverview(token);
       setData(res);
+      if (res.platformCurrency && res.platformCurrency.code) {
+        setSelectedCurrencyCode(res.platformCurrency.code);
+      }
     } catch (err) {
       showToast({ type: 'error', title: 'Admin Load Error', message: err instanceof Error ? err.message : '' });
     } finally {
@@ -116,6 +124,32 @@ export const AdminDashboard: React.FC = () => {
       showToast({ type: 'error', title: 'Action Failed', message: err instanceof Error ? err.message : '' });
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleUpdatePlatformCurrency = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!token) return;
+    const ok = await confirmAction({
+      title: 'Update Platform Operating Currency?',
+      message: `Set authoritative platform operating currency to ${selectedCurrencyCode}? All public pricing, invoices, and fee tables will denominate in ${selectedCurrencyCode}.`,
+      confirmLabel: 'Confirm Currency Change'
+    });
+    if (!ok) return;
+
+    setUpdatingCurrency(true);
+    try {
+      const res = await api.setPlatformCurrency(token, selectedCurrencyCode);
+      showToast({
+        type: 'success',
+        title: 'Platform Currency Updated',
+        message: `Active currency is now ${res.platformCurrency.name} (${res.platformCurrency.code}).`
+      });
+      await loadOverview();
+    } catch (err) {
+      showToast({ type: 'error', title: 'Currency Update Failed', message: err instanceof Error ? err.message : '' });
+    } finally {
+      setUpdatingCurrency(false);
     }
   };
 
@@ -260,7 +294,10 @@ export const AdminDashboard: React.FC = () => {
     );
   }
 
-  const { pilotMetrics, financialSummary, pendingApprovals } = data;
+  const { pilotMetrics, financialSummary, pendingApprovals, platformCurrency } = data;
+  const activeCurrencySymbol = platformCurrency?.symbol || '$';
+  const activeCurrencyCode = platformCurrency?.code || 'USD';
+
   const totalPending =
     pendingApprovals.pendingEmployers.length +
     pendingApprovals.pendingAssessors.length +
@@ -271,7 +308,7 @@ export const AdminDashboard: React.FC = () => {
   return (
     <AppShellLayout
       title="Administrator Command Center"
-      subtitle="100/5 Pilot Telemetry • Human Approval Gates • Billing P&amp;L • Campaigns &amp; Automation"
+      subtitle={`Operating Currency: ${activeCurrencyCode} (${activeCurrencySymbol}) • Pilot Funnel • Governance • P&L Ledger`}
     >
       {/* Top KPI Cards */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -297,9 +334,9 @@ export const AdminDashboard: React.FC = () => {
           tone={totalPending > 0 ? 'amber' : 'slate'}
         />
         <KpiCard
-          label="Net Operating P&L"
-          value={`$${financialSummary.netOperatingBalance.toFixed(2)}`}
-          hint={`Rev $${financialSummary.collectedRevenue.toFixed(0)} • Exp $${financialSummary.totalExpenses.toFixed(0)}`}
+          label={`Net P&L (${activeCurrencyCode})`}
+          value={`${activeCurrencySymbol}${financialSummary.netOperatingBalance.toFixed(2)}`}
+          hint={`Rev ${activeCurrencySymbol}${financialSummary.collectedRevenue.toFixed(0)} • Exp ${activeCurrencySymbol}${financialSummary.totalExpenses.toFixed(0)}`}
           icon={<DollarSign className="h-5 w-5" />}
           tone="verified"
         />
@@ -312,9 +349,9 @@ export const AdminDashboard: React.FC = () => {
           { key: 'approvals', label: `Approvals (${totalPending})` },
           { key: 'operations', label: 'Users, Tasks & Tickets' },
           { key: 'catalog', label: 'Catalog & Docs' },
-          { key: 'finance', label: 'Revenue & Expenses' },
+          { key: 'finance', label: `Revenue & Expenses (${activeCurrencyCode})` },
           { key: 'campaigns', label: `Campaigns (${data.campaigns.length})` },
-          { key: 'system', label: 'Automation & Logs' }
+          { key: 'system', label: 'Currency, System & Logs' }
         ].map((t) => (
           <button
             key={t.key}
@@ -518,7 +555,7 @@ export const AdminDashboard: React.FC = () => {
                   <div key={h.engagementId} className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 dark:border-amber-900 dark:bg-amber-950/30">
                     <p className="text-xs font-bold">Hire Pending Approval: {h.roleTitle}</p>
                     <p className="font-mono text-xs text-slate-500">
-                      {h.engagementId} • Success Fee: ${Number(h.successFeeAmount).toFixed(2)}
+                      {h.engagementId} • Success Fee: {activeCurrencySymbol}{Number(h.successFeeAmount).toFixed(2)} {activeCurrencyCode}
                     </p>
                     <div className="mt-2 flex gap-2">
                       <Button
@@ -547,7 +584,7 @@ export const AdminDashboard: React.FC = () => {
                       <span className="font-mono text-xs font-bold">{inv.invoiceId}</span>
                       <StatusBadge status={inv.status} />
                     </div>
-                    <p className="mt-1 text-xs">{inv.description} — <strong>${Number(inv.totalAmount).toFixed(2)}</strong></p>
+                    <p className="mt-1 text-xs">{inv.description} — <strong>{activeCurrencySymbol}{Number(inv.totalAmount).toFixed(2)} {inv.currency}</strong></p>
                     {inv.paymentReference && <p className="font-mono text-[11px] text-cobalt-600">Ref: {inv.paymentReference}</p>}
                     <div className="mt-2 flex gap-2">
                       <Button
@@ -715,7 +752,7 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'catalog' && (
         <div className="mt-6 grid gap-6 lg:grid-cols-12">
           <div className="lg:col-span-5">
-            <Card title="Add / Update Skill Taxonomy Rubric">
+            <Card title={`Add / Update Skill Taxonomy Rubric (${activeCurrencyCode})`}>
               <form onSubmit={handleSaveSkill} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormInput label="Skill Code" required value={skCode} onChange={(e) => setSkCode(e.target.value)} placeholder="WLD-FLUX-4G" />
@@ -730,9 +767,9 @@ export const AdminDashboard: React.FC = () => {
                 <FormInput label="Skill Title" required value={skTitle} onChange={(e) => setSkTitle(e.target.value)} />
                 <FormTextarea label="Description" rows={2} value={skDesc} onChange={(e) => setSkDesc(e.target.value)} />
                 <div className="grid grid-cols-4 gap-2">
-                  <FormInput label="L1 ($)" type="number" value={skFeeL1} onChange={(e) => setSkFeeL1(Number(e.target.value))} />
-                  <FormInput label="L2 ($)" type="number" value={skFeeL2} onChange={(e) => setSkFeeL2(Number(e.target.value))} />
-                  <FormInput label="L3 ($)" type="number" value={skFeeL3} onChange={(e) => setSkFeeL3(Number(e.target.value))} />
+                  <FormInput label={`L1 (${activeCurrencySymbol})`} type="number" value={skFeeL1} onChange={(e) => setSkFeeL1(Number(e.target.value))} />
+                  <FormInput label={`L2 (${activeCurrencySymbol})`} type="number" value={skFeeL2} onChange={(e) => setSkFeeL2(Number(e.target.value))} />
+                  <FormInput label={`L3 (${activeCurrencySymbol})`} type="number" value={skFeeL3} onChange={(e) => setSkFeeL3(Number(e.target.value))} />
                   <FormInput label="Months" type="number" value={skMonths} onChange={(e) => setSkMonths(Number(e.target.value))} />
                 </div>
                 <Button type="submit" loading={busy} icon={<Plus className="h-4 w-4" />}>
@@ -779,40 +816,40 @@ export const AdminDashboard: React.FC = () => {
       {tab === 'finance' && (
         <div className="mt-6 space-y-6">
           <div className="grid gap-6 lg:grid-cols-12">
-            <Card title="Deterministic P&amp;L Breakdown" className="lg:col-span-6">
+            <Card title={`Deterministic P&L Ledger (${activeCurrencyCode})`} className="lg:col-span-6">
               <dl className="space-y-2.5 text-sm">
                 <div className="flex justify-between">
                   <dt>Subscription Revenue (Paid)</dt>
-                  <dd className="font-mono font-semibold">${financialSummary.revenueByType.SUBSCRIPTION.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">{activeCurrencySymbol}{financialSummary.revenueByType.SUBSCRIPTION.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt>Assessment Fee Revenue (Paid)</dt>
-                  <dd className="font-mono font-semibold">${financialSummary.revenueByType.ASSESSMENT.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">{activeCurrencySymbol}{financialSummary.revenueByType.ASSESSMENT.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between">
                   <dt>Hiring Success Revenue (Paid)</dt>
-                  <dd className="font-mono font-semibold">${financialSummary.revenueByType.HIRING_SUCCESS.toFixed(2)}</dd>
+                  <dd className="font-mono font-semibold">{activeCurrencySymbol}{financialSummary.revenueByType.HIRING_SUCCESS.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between border-t pt-2 font-bold dark:border-slate-800">
                   <dt>Total Collected Revenue</dt>
-                  <dd className="font-mono text-verified-600">${financialSummary.collectedRevenue.toFixed(2)}</dd>
+                  <dd className="font-mono text-verified-600">{activeCurrencySymbol}{financialSummary.collectedRevenue.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between text-amber-600">
                   <dt>Outstanding Receivables</dt>
-                  <dd className="font-mono">${financialSummary.outstandingReceivables.toFixed(2)}</dd>
+                  <dd className="font-mono">{activeCurrencySymbol}{financialSummary.outstandingReceivables.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between text-red-600">
                   <dt>Total Operating Expenses</dt>
-                  <dd className="font-mono">-${financialSummary.totalExpenses.toFixed(2)}</dd>
+                  <dd className="font-mono">-{activeCurrencySymbol}{financialSummary.totalExpenses.toFixed(2)}</dd>
                 </div>
                 <div className="flex justify-between border-t-2 border-cobalt-600 pt-2 text-base font-extrabold dark:border-sky-400">
                   <dt>Net Operating Balance</dt>
-                  <dd className="font-mono">${financialSummary.netOperatingBalance.toFixed(2)}</dd>
+                  <dd className="font-mono">{activeCurrencySymbol}{financialSummary.netOperatingBalance.toFixed(2)} {activeCurrencyCode}</dd>
                 </div>
               </dl>
             </Card>
 
-            <Card title="Record Operating Expense" className="lg:col-span-6">
+            <Card title={`Record Operating Expense (${activeCurrencyCode})`} className="lg:col-span-6">
               <form onSubmit={handleRecordExpense} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormSelect
@@ -826,7 +863,7 @@ export const AdminDashboard: React.FC = () => {
                     <option value="SOFTWARE_OTHER">Other</option>
                   </FormSelect>
                   <FormInput
-                    label="Amount (USD)"
+                    label={`Amount (${activeCurrencyCode})`}
                     type="number"
                     min={1}
                     step="0.01"
@@ -844,14 +881,14 @@ export const AdminDashboard: React.FC = () => {
             </Card>
           </div>
 
-          <Card title="All Invoices Ledger">
+          <Card title={`All Invoices Ledger (${activeCurrencyCode})`}>
             <DataTable
               rows={data.invoices}
               searchPlaceholder="Search invoice ID or description..."
               columns={[
                 { key: 'id', header: 'Invoice', render: (i) => <span className="font-mono text-xs font-bold">{i.invoiceId}</span> },
                 { key: 'desc', header: 'Description', render: (i) => <span className="text-xs">{i.description}</span> },
-                { key: 'total', header: 'Total', render: (i) => <span className="font-mono text-xs font-bold">${Number(i.totalAmount).toFixed(2)}</span> },
+                { key: 'total', header: 'Total', render: (i) => <span className="font-mono text-xs font-bold">{activeCurrencySymbol}{Number(i.totalAmount).toFixed(2)} {i.currency}</span> },
                 { key: 'status', header: 'Status', render: (i) => <StatusBadge status={i.status} /> },
                 {
                   key: 'pdf',
@@ -935,10 +972,44 @@ export const AdminDashboard: React.FC = () => {
         </div>
       )}
 
-      {/* TAB 7: System Automation, Audit Logs & Backups */}
+      {/* TAB 7: Platform Currency, System Automation, Audit Logs & Backups */}
       {tab === 'system' && (
         <div className="mt-6 space-y-6">
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className="grid gap-6 md:grid-cols-2">
+            {/* Dedicated Platform Currency Setting Card */}
+            <Card
+              title="Platform Operating Currency"
+              subtitle="Authoritative currency used across all public pricing, invoices, and fee tables"
+              action={<Coins className="h-5 w-5 text-cobalt-600 dark:text-sky-400" />}
+            >
+              <form onSubmit={handleUpdatePlatformCurrency} className="space-y-4">
+                <FormSelect
+                  label="Select Active Currency"
+                  value={selectedCurrencyCode}
+                  onChange={(e) => setSelectedCurrencyCode(e.target.value)}
+                >
+                  <option value="USD">USD — US Dollar ($)</option>
+                  <option value="EUR">EUR — Euro (€)</option>
+                  <option value="GBP">GBP — British Pound (£)</option>
+                  <option value="CAD">CAD — Canadian Dollar (C$)</option>
+                  <option value="AUD">AUD — Australian Dollar (A$)</option>
+                  <option value="SGD">SGD — Singapore Dollar (S$)</option>
+                  <option value="AED">AED — UAE Dirham (AED)</option>
+                </FormSelect>
+                <div className="rounded-xl bg-slate-50 p-3 text-xs dark:bg-slate-900">
+                  <p className="text-slate-600 dark:text-slate-300">
+                    Current active currency: <strong className="font-mono text-cobalt-600 dark:text-sky-400">{activeCurrencyCode} ({activeCurrencySymbol})</strong>
+                  </p>
+                  <p className="mt-1 text-slate-500">
+                    Switching currency updates all public pricing displays, assessment tiers, invoices, and ledger reports immediately.
+                  </p>
+                </div>
+                <Button type="submit" loading={updatingCurrency} icon={<CheckCircle2 className="h-4 w-4" />}>
+                  Save Platform Currency
+                </Button>
+              </form>
+            </Card>
+
             <Card title="Scheduled Triggers &amp; Backups" subtitle={`Active Apps Script Triggers: ${data.triggerCount}`}>
               <div className="flex flex-wrap gap-3">
                 <Button
@@ -956,20 +1027,6 @@ export const AdminDashboard: React.FC = () => {
                 >
                   Run Manual DB Backup
                 </Button>
-              </div>
-            </Card>
-
-            <Card title="Customer Communication Log">
-              <div className="max-h-40 space-y-2 overflow-y-auto text-xs">
-                {data.communicationLogs.length === 0 ? (
-                  <p className="text-slate-500">No direct messages logged yet.</p>
-                ) : (
-                  data.communicationLogs.map((c) => (
-                    <div key={c.commId} className="border-b border-slate-100 pb-1.5 dark:border-slate-800">
-                      <span className="font-mono font-bold">{c.channel}</span> — {c.subject} ({c.createdAt.slice(0, 10)})
-                    </div>
-                  ))
-                )}
               </div>
             </Card>
           </div>
